@@ -1,0 +1,46 @@
+# .github/workflows/ci-merge-request-node.yml
+name: Merge Request CI (Node Zip)
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  lambda-zip-smoke-test:
+    runs-on: ubuntu-latest
+    env:
+      NODE_LAMBDA_DIR: project/nodejs
+      LAMBDA_OUTPUT_ZIP: lambda.zip
+
+    steps:
+      - name: ⬇️ Checkout Code
+        uses: actions/checkout@v4
+
+      - name: 🟦 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: ${{ env.NODE_LAMBDA_DIR }}/package-lock.json
+
+      - name: 📦 Install Dependencies
+        working-directory: ${{ env.NODE_LAMBDA_DIR }}
+        run: npm ci
+
+      - name: 🧪 Run Tests
+        working-directory: ${{ env.NODE_LAMBDA_DIR }}
+        run: npm test -- --runInBand
+
+      - name: 🗜️ Package Lambda Zip
+        run: |
+          rm -f "${LAMBDA_OUTPUT_ZIP}"
+          pushd "${NODE_LAMBDA_DIR}"
+          npm run build --if-present
+          zip -r "${GITHUB_WORKSPACE}/${LAMBDA_OUTPUT_ZIP}" . \
+            -x "node_modules/aws-sdk/*" \
+            -x "**/.DS_Store"
+          popd
+
+      - name: 🔍 Inspect Archive
+        run: unzip -l "${LAMBDA_OUTPUT_ZIP}"

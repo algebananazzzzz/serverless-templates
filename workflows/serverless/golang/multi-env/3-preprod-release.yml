@@ -1,0 +1,155 @@
+# .github/workflows/preprod-deployment-serverless.yml
+# Mirrors workflows/containerized/multienv/3-preprod-release.yml but deploys a zip artifact
+name: Pre-production Release (Go Lambda Zip)
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  create-semantic-tag:
+    runs-on: ubuntu-latest
+    permissions: write-all
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Bump version and push tag
+        id: tag_version
+        uses: anothrNick/github-tag-action@v1
+        env:
+          DEFAULT_BUMP: patch
+          RELEASE_BRANCHES: main
+          WITH_V: true
+          PRERELEASE: true
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - run: echo "New tag ${{ steps.tag_version.outputs.new_tag }}"
+
+  infra-deploy-preprod:
+    name: Provision Infrastructure (Pre-production)
+    runs-on: ubuntu-latest
+    environment: preprod
+
+    outputs:
+      FUNCTION_NAME: ${{ steps.deploy.outputs.function_name }}
+      FUNCTION_ARN: ${{ steps.deploy.outputs.function_arn }}
+
+    steps:
+      - name: ⬇️ Checkout Code
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: 🔐 Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: ⚙️ Setup Terraform CLI
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.5.0"
+
+      - name: 🚀 Apply Terraform for Pre-production Infra
+        id: deploy
+        working-directory: infra/serverless
+        run: |
+          terraform init -input=false
+          terraform workspace select -or-create preprod-app
+          terraform plan --var-file=config/preprod.tfvars -out=output.tfplan -input=false
+          terraform apply -input=false --auto-approve output.tfplan
+          echo "function_name=$(terraform output -raw function_name)" >> $GITHUB_OUTPUT
+          echo "function_arn=$(terraform output -raw function_arn)" >> $GITHUB_OUTPUT
+
+  lambda-zip-deploy-preprod:
+    name: Build & Deploy Zip to Lambda (preprod)
+    runs-on: ubuntu-latest
+    environment: preprod
+    needs: infra-deploy-preprod
+    if: success()
+    env:
+      GO_LAMBDA_DIR: project/golang
+      LAMBDA_OUTPUT_ZIP: lambda.zip
+
+    steps:
+      - name: ⬇️ Checkout Code
+        uses: actions/checkout@v4
+
+      - name: ⚙️ Setup Golang
+        uses: actions/setup-go@v5
+        with:
+          go-version: "^1.22.0"
+          cache: true
+          cache-dependency-path: ${{ env.GO_LAMBDA_DIR }}/go.sum
+
+      - name: 🔐 Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: 🧪 Run Golang Unit Tests
+        working-directory: ${{ env.GO_LAMBDA_DIR }}
+        run: go test ./...
+
+      - name: 🛠️ Build Lambda Zip
+        run: |
+          pushd "${GO_LAMBDA_DIR}"
+          rm -f "${GITHUB_WORKSPACE}/${LAMBDA_OUTPUT_ZIP}"
+          GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o bootstrap .
+          zip "${GITHUB_WORKSPACE}/${LAMBDA_OUTPUT_ZIP}" bootstrap
+          rm bootstrap
+          popd
+
+      - name: 🚀 Update Lambda Function with Zip
+        run: |
+          aws lambda update-function-code \
+            --function-name ${{ needs.infra-deploy-preprod.outputs.FUNCTION_NAME }} \
+            --zip-file fileb://${LAMBDA_OUTPUT_ZIP}
+
+      - name: 📌 Publish New Version (optional)
+        run: |
+          aws lambda publish-version \
+            --function-name ${{ needs.infra-deploy-preprod.outputs.FUNCTION_NAME }}
+
+  promote-rc-tag:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    permissions: write-all
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 🏷️ Promote RC tag to stable
+        id: promote
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const ref = context.payload.workflow_run.head_branch;
+            const tag = context.payload.workflow_run.head_commit.message.match(/v\d+\.\d+\.\d+-beta/);
+            if (!tag) {
+              core.setFailed("No beta tag found in last workflow run.");
+              return;
+            }
+            const version = tag[0].replace(/-beta$/, '');
+            console.log(`Promoting ${tag[0]} -> ${version}`);
+            await github.rest.git.createRef({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: `refs/tags/${version}`,
+              sha: context.payload.workflow_run.head_sha
+            });
+            core.setOutput("stable_tag", version);
+
+      - name: ✅ Print new stable tag
+        run: echo "Stable tag created: ${{ steps.promote.outputs.stable_tag }}"

@@ -1,0 +1,105 @@
+# .github/workflows/prd-deployment-serverless.yml
+# Mirrors workflows/containerized/multienv/4-prd-release.yml using zip artifacts
+name: Production Release (Node Lambda Zip)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+jobs:
+  infra-deploy-prd:
+    name: Provision Infrastructure (Production)
+    runs-on: ubuntu-latest
+    environment: prd
+
+    outputs:
+      FUNCTION_NAME: ${{ steps.deploy.outputs.function_name }}
+      FUNCTION_ARN: ${{ steps.deploy.outputs.function_arn }}
+
+    steps:
+      - name: ⬇️ Checkout Code
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: 🔐 Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: ⚙️ Setup Terraform CLI
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.5.0"
+
+      - name: 🚀 Apply Terraform for Production Infra
+        id: deploy
+        working-directory: infra/serverless
+        run: |
+          terraform init -input=false
+          terraform workspace select -or-create prd-app
+          terraform plan --var-file=config/prd.tfvars -out=output.tfplan -input=false
+          terraform apply -input=false --auto-approve output.tfplan
+          echo "function_name=$(terraform output -raw function_name)" >> $GITHUB_OUTPUT
+          echo "function_arn=$(terraform output -raw function_arn)" >> $GITHUB_OUTPUT
+
+  lambda-zip-deploy-prd:
+    name: Build & Deploy Zip to Lambda (prd)
+    runs-on: ubuntu-latest
+    environment: prd
+    needs: infra-deploy-prd
+    if: success()
+    env:
+      LAMBDA_SOURCE_DIR: project/nodejs
+      LAMBDA_OUTPUT_ZIP: lambda.zip
+
+    steps:
+      - name: ⬇️ Checkout Code
+        uses: actions/checkout@v4
+
+      - name: 🟦 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 🔐 Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: 📦 Install Dependencies
+        run: |
+          pushd "${LAMBDA_SOURCE_DIR}"
+          npm ci
+          npm run build --if-present
+          popd
+
+      - name: 🧪 Run Tests
+        working-directory: ${{ env.LAMBDA_SOURCE_DIR }}
+        run: npm test -- --runInBand
+
+      - name: 🗜️ Package Lambda Zip
+        run: |
+          rm -f "${LAMBDA_OUTPUT_ZIP}"
+          pushd "${LAMBDA_SOURCE_DIR}"
+          zip -r "${GITHUB_WORKSPACE}/${LAMBDA_OUTPUT_ZIP}" . \
+            -x "node_modules/aws-sdk/*" \
+            -x "**/.DS_Store"
+          popd
+
+      - name: 🚀 Update Lambda Function with Zip
+        run: |
+          aws lambda update-function-code \
+            --function-name ${{ needs.infra-deploy-prd.outputs.FUNCTION_NAME }} \
+            --zip-file fileb://${LAMBDA_OUTPUT_ZIP}
+
+      - name: 📌 Publish New Version (optional)
+        run: |
+          aws lambda publish-version \
+            --function-name ${{ needs.infra-deploy-prd.outputs.FUNCTION_NAME }}

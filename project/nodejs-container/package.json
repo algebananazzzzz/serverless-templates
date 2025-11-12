@@ -1,0 +1,10 @@
+{
+  "name": "nodejs-lambda-container",
+  "version": "1.0.0",
+  "description": "Sample Node.js Lambda handler packaged as a container image.",
+  "main": "handler.js",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

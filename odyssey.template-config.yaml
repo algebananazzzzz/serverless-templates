@@ -1,0 +1,542 @@
+name: "Serverless Project Templates"
+type: "serverless-template"
+version: "1.1.5"
+
+description: >
+  Reusable serverless templates for Golang, Node.js, and Puppeteer runtimes.
+
+options:
+  # LAMBDA (SERVERLESS) — SIMPLE
+  
+  - id: lambda-golang
+    short_description: "Lambda (Golang)"
+    description: "Simple Golang function deployed to AWS Lambda."
+
+    workflows:
+      - id: single-env
+        description: "Single-environment deployment for production-only (POCs)."
+        required_environments: [production]
+        paths:
+          - src: "workflows/serverless/golang/single-env/"
+            dest: ".github/workflows/"
+      - id: multi-env
+        description: "Multi-environment (preprod + production) stable release workflow."
+        required_environments: [preprod, production]
+        paths:
+          - src: "workflows/serverless/golang/multi-env/"
+            dest: ".github/workflows/"
+
+    infra:
+      environments: [preprod, production]
+      templates:
+        - src: "infra/common/"
+          dest: "infra/"
+        - src: "infra/config/${{environment}}.tfvars"
+          dest: "infra/config/${{environment}}.tfvars"
+      paths:
+        - src: "infra/lambda/serverless/"
+          dest: "infra/"
+
+    project:
+      paths:
+        - src: "project/golang/"
+          dest: "./"
+
+    submodules:
+      - repo: "https://github.com/algebananazzzzz/terraform-modules"
+        ref: "v0.0.2"
+        path: "infra/modules/"
+
+  - id: lambda-nodejs
+    short_description: "Lambda (Node.js)"
+    description: "Node.js Lambda function deployed using AWS Lambda runtime."
+
+    workflows:
+      - id: single-env
+        description: "Single-environment Node.js Lambda deployment for production."
+        required_environments: [production]
+        paths:
+          - src: "workflows/serverless/nodejs/single-env/"
+            dest: ".github/workflows/"
+      - id: multi-env
+        description: "Multi-environment (preprod + production) Node.js Lambda workflow."
+        required_environments: [preprod, production]
+        paths:
+          - src: "workflows/serverless/nodejs/multi-env/"
+            dest: ".github/workflows/"
+
+    infra:
+      environments: [preprod, production]
+      templates:
+        - src: "infra/common/"
+          dest: "infra/"
+        - src: "infra/config/${{environment}}.tfvars"
+          dest: "infra/config/${{environment}}.tfvars"
+      paths:
+        - src: "infra/lambda/serverless/"
+          dest: "infra/"
+
+    project:
+      paths:
+        - src: "project/nodejs/"
+          dest: "./"
+
+    submodules:
+      - repo: "https://github.com/algebananazzzzz/terraform-modules"
+        ref: "v0.0.2"
+        path: "infra/modules/"
+
+  # LAMBDA (SERVERLESS) — CONTAINERIZED
+
+  - id: lambda-golang-containerized
+    short_description: "Lambda (Golang, Containerized)"
+    description: "Golang Lambda packaged as a container image and deployed via ECR."
+
+    workflows:
+      - id: single-env
+        description: "Single-env container deploy to production."
+        required_environments: [production]
+        paths:
+          - src: "workflows/containerized/single-env/"
+            dest: ".github/workflows/"
+      - id: multi-env
+        description: "Multi-env containerized deployment workflow."
+        required_environments: [preprod, production]
+        paths:
+          - src: "workflows/containerized/multi-env/"
+            dest: ".github/workflows/"
+
+    infra:
+      environments: [preprod, production]
+      templates:
+        - src: "infra/common/"
+          dest: "infra/"
+        - src: "infra/config/${{environment}}.tfvars"
+          dest: "infra/config/${{environment}}.tfvars"
+      paths:
+        - src: "infra/lambda/containerized/"
+          dest: "infra/"
+
+    project:
+      paths:
+        - src: "project/golang-container/"
+          dest: "./"
+
+    submodules:
+      - repo: "https://github.com/algebananazzzzz/terraform-modules"
+        ref: "v0.0.2"
+        path: "infra/modules/"
+
+  - id: lambda-nodejs-containerized
+    short_description: "Lambda (Node.js, Containerized)"
+    description: "Node.js Lambda packaged and deployed via ECR."
+
+    workflows:
+      - id: single-env
+        description: "Single-env Node.js container deploy to production."
+        required_environments: [production]
+        paths:
+          - src: "workflows/containerized/single-env/"
+            dest: ".github/workflows/"
+      - id: multi-env
+        description: "Multi-env Node.js containerized workflow."
+        required_environments: [preprod, production]
+        paths:
+          - src: "workflows/containerized/multi-env/"
+            dest: ".github/workflows/"
+
+    infra:
+      environments: [preprod, production]
+      templates:
+        - src: "infra/common/"
+          dest: "infra/"
+        - src: "infra/config/${{environment}}.tfvars"
+          dest: "infra/config/${{environment}}.tfvars"
+      paths:
+        - src: "infra/lambda/containerized/"
+          dest: "infra/"
+
+    project:
+      paths:
+        - src: "project/nodejs-container/"
+          dest: "./"
+
+    submodules:
+      - repo: "https://github.com/algebananazzzzz/terraform-modules"
+        ref: "v0.0.2"
+        path: "infra/modules/"
+
+  # API — SIMPLE
+
+  - id: api-golang
+    short_description: "Serverless API (Golang)"
+    description: "Serverless API written in Golang, deployed via Lambda and API Gateway."
+
+    workflows:
+      - id: single-env
+        description: "Single-environment deployment for production."
+        required_environments: [production]
+        paths:
+          - src: "workflows/serverless/golang/single-env/"
+            dest: ".github/workflows/"
+      - id: multi-env
+        description: "Multi-environment (preprod + production) release workflow."
+        required_environments: [preprod, production]
+        paths:
+          - src: "workflows/serverless/golang/multi-env/"
+            dest: ".github/workflows/"
+
+    infra:
+      environments: [preprod, production]
+      templates:
+        - src: "infra/common/"
+          dest: "infra/"
+        - src: "infra/config/${{environment}}.tfvars"
+          dest: "infra/config/${{environment}}.tfvars"
+      paths:
+        - src: "infra/lambda/serverless/"
+          dest: "infra/"
+        - src: "infra/api/"
+          dest: "infra/"
+
+    project:
+      paths:
+        - src: "project/golang/"
+          dest: "./"
+
+    submodules:
+      - repo: "https://github.com/algebananazzzzz/terraform-modules"
+        ref: "v0.0.2"
+        path: "infra/modules/"
+
+  - id: api-nodejs
+    short_description: "Serverless API (Node.js)"
+    description: "Serverless API written in Node.js, deployed via Lambda and API Gateway."
+
+    workflows:
+      - id: single-env
+        description: "Single-environment Node.js API deploy for production."
+        required_environments: [production]
+        paths:
+          - src: "workflows/serverless/nodejs/single-env/"
+            dest: ".github/workflows/"
+      - id: multi-env
+        description: "Multi-environment Node.js API promotion workflow."
+        required_environments: [preprod, production]
+        paths:
+          - src: "workflows/serverless/nodejs/multi-env/"
+            dest: ".github/workflows/"
+
+    infra:
+      environments: [preprod, production]
+      templates:
+        - src: "infra/common/"
+          dest: "infra/"
+        - src: "infra/config/${{environment}}.tfvars"
+          dest: "infra/config/${{environment}}.tfvars"
+      paths:
+        - src: "infra/lambda/serverless/"
+          dest: "infra/"
+        - src: "infra/api/"
+          dest: "infra/"
+
+    project:
+      paths:
+        - src: "project/nodejs/"
+          dest: "./"
+
+    submodules:
+      - repo: "https://github.com/algebananazzzzz/terraform-modules"
+        ref: "v0.0.2"
+        path: "infra/modules/"
+
+  # API — CONTAINERIZED
+
+  - id: api-golang-containerized
+    short_description: "API (Golang, Containerized)"
+    description: "Containerized Golang API deployed on ECS/Fargate."
+
+    workflows:
+      - id: single-env
+        description: "Single-env ECS deploy workflow (production)."
+        required_environments: [production]
+        paths:
+          - src: "workflows/containerized/single-env/"
+            dest: ".github/workflows/"
+      - id: multi-env
+        description: "Multi-env ECS release workflow (preprod + production)."
+        required_environments: [preprod, production]
+        paths:
+          - src: "workflows/containerized/multi-env/"
+            dest: ".github/workflows/"
+
+    infra:
+      environments: [preprod, production]
+      templates:
+        - src: "infra/common/"
+          dest: "infra/"
+        - src: "infra/config/${{environment}}.tfvars"
+          dest: "infra/config/${{environment}}.tfvars"
+      paths:
+        - src: "infra/lambda/containerized/"
+          dest: "infra/"
+        - src: "infra/api/"
+          dest: "infra/"
+
+    project:
+      paths:
+        - src: "project/golang-container/"
+          dest: "./"
+
+    submodules:
+      - repo: "https://github.com/algebananazzzzz/terraform-modules"
+        ref: "v0.0.2"
+        path: "infra/modules/"
+
+  - id: api-nodejs-containerized
+    short_description: "API (Node.js, Containerized)"
+    description: "Containerized Node.js API deployed to ECS/Fargate."
+
+    workflows:
+      - id: single-env
+        description: "Single-env Node.js ECS deploy (production)."
+        required_environments: [production]
+        paths:
+          - src: "workflows/containerized/single-env/"
+            dest: ".github/workflows/"
+      - id: multi-env
+        description: "Multi-env Node.js ECS release (preprod + production)."
+        required_environments: [preprod, production]
+        paths:
+          - src: "workflows/containerized/multi-env/"
+            dest: ".github/workflows/"
+
+    infra:
+      environments: [preprod, production]
+      templates:
+        - src: "infra/common/"
+          dest: "infra/"
+        - src: "infra/config/${{environment}}.tfvars"
+          dest: "infra/config/${{environment}}.tfvars"
+      paths:
+        - src: "infra/lambda/containerized/"
+          dest: "infra/"
+        - src: "infra/api/"
+          dest: "infra/"
+
+    project:
+      paths:
+        - src: "project/nodejs-container/"
+          dest: "./"
+
+    submodules:
+      - repo: "https://github.com/algebananazzzzz/terraform-modules"
+        ref: "v0.0.2"
+        path: "infra/modules/"
+
+  # SCHEDULED JOBS
+
+  - id: scheduled-golang
+    short_description: "Scheduled Job (Golang)"
+    description: "Golang job triggered by EventBridge, deployed via Lambda and Scheduler."
+
+    workflows:
+      - id: single-env
+        description: "Single-env scheduled job for production."
+        required_environments: [production]
+        paths:
+          - src: "workflows/serverless/golang/single-env/"
+            dest: ".github/workflows/"
+      - id: multi-env
+        description: "Multi-env scheduled job (preprod + production)."
+        required_environments: [preprod, production]
+        paths:
+          - src: "workflows/serverless/golang/multi-env/"
+            dest: ".github/workflows/"
+
+    infra:
+      environments: [preprod, production]
+      templates:
+        - src: "infra/common/"
+          dest: "infra/"
+        - src: "infra/config/${{environment}}.tfvars"
+          dest: "infra/config/${{environment}}.tfvars"
+      paths:
+        - src: "infra/lambda/serverless/"
+          dest: "infra/"
+        - src: "infra/scheduler/"
+          dest: "infra/"
+
+    project:
+      paths:
+        - src: "project/golang/"
+          dest: "./"
+
+    submodules:
+      - repo: "https://github.com/algebananazzzzz/terraform-modules"
+        ref: "v0.0.2"
+        path: "infra/modules/"
+
+  - id: scheduled-nodejs
+    short_description: "Scheduled Job (Node.js)"
+    description: "Node.js job triggered by EventBridge, deployed via Lambda and Scheduler."
+
+    workflows:
+      - id: single-env
+        description: "Single-env Node.js scheduled job for production."
+        required_environments: [production]
+        paths:
+          - src: "workflows/serverless/nodejs/single-env/"
+            dest: ".github/workflows/"
+      - id: multi-env
+        description: "Multi-env Node.js scheduled job (preprod + production)."
+        required_environments: [preprod, production]
+        paths:
+          - src: "workflows/serverless/nodejs/multi-env/"
+            dest: ".github/workflows/"
+
+    infra:
+      environments: [preprod, production]
+      templates:
+        - src: "infra/common/"
+          dest: "infra/"
+        - src: "infra/config/${{environment}}.tfvars"
+          dest: "infra/config/${{environment}}.tfvars"
+      paths:
+        - src: "infra/lambda/serverless/"
+          dest: "infra/"
+        - src: "infra/scheduler/"
+          dest: "infra/"
+
+    project:
+      paths:
+        - src: "project/nodejs/"
+          dest: "./"
+
+    submodules:
+      - repo: "https://github.com/algebananazzzzz/terraform-modules"
+        ref: "v0.0.2"
+        path: "infra/modules/"
+
+  - id: scheduled-golang-containerized
+    short_description: "Scheduled Job (Golang, Containerized)"
+    description: "Golang job triggered by EventBridge, deployed via Lambda and Scheduler."
+
+    workflows:
+      - id: single-env
+        description: "Single-env scheduled job for production."
+        required_environments: [production]
+        paths:
+          - src: "workflows/containerized/single-env/"
+            dest: ".github/workflows/"
+      - id: multi-env
+        description: "Multi-env scheduled job (preprod + production)."
+        required_environments: [preprod, production]
+        paths:
+          - src: "workflows/containerized/multi-env/"
+            dest: ".github/workflows/"
+
+    infra:
+      environments: [preprod, production]
+      templates:
+        - src: "infra/common/"
+          dest: "infra/"
+        - src: "infra/config/${{environment}}.tfvars"
+          dest: "infra/config/${{environment}}.tfvars"
+      paths:
+        - src: "infra/lambda/containerized/"
+          dest: "infra/"
+        - src: "infra/scheduler/"
+          dest: "infra/"
+
+    project:
+      paths:
+        - src: "project/golang-container/"
+          dest: "./"
+
+    submodules:
+      - repo: "https://github.com/algebananazzzzz/terraform-modules"
+        ref: "v0.0.2"
+        path: "infra/modules/"
+
+  - id: scheduled-nodejs-containerized
+    short_description: "Scheduled Job (Node.js, Containerized)"
+    description: "Node.js job triggered by EventBridge, deployed via Lambda and Scheduler."
+
+    workflows:
+      - id: single-env
+        description: "Single-env Node.js scheduled job for production."
+        required_environments: [production]
+        paths:
+          - src: "workflows/containerized/single-env/"
+            dest: ".github/workflows/"
+      - id: multi-env
+        description: "Multi-env Node.js scheduled job (preprod + production)."
+        required_environments: [preprod, production]
+        paths:
+          - src: "workflows/containerized/multi-env/"
+            dest: ".github/workflows/"
+
+    infra:
+      environments: [preprod, production]
+      templates:
+        - src: "infra/common/"
+          dest: "infra/"
+        - src: "infra/config/${{environment}}.tfvars"
+          dest: "infra/config/${{environment}}.tfvars"
+      paths:
+        - src: "infra/lambda/containerized/"
+          dest: "infra/"
+        - src: "infra/scheduler/"
+          dest: "infra/"
+
+    project:
+      paths:
+        - src: "project/nodejs-container/"
+          dest: "./"
+
+    submodules:
+      - repo: "https://github.com/algebananazzzzz/terraform-modules"
+        ref: "v0.0.2"
+        path: "infra/modules/"
+
+  - id: scheduled-puppeteer
+    short_description: "Scheduled Job (Puppeteer, Containerized)"
+    description: "Headless Puppeteer automation task deployed via Lambda and Scheduler."
+
+    workflows:
+      - id: single-env
+        description: "Single-env Puppeteer scheduled job (production)."
+        required_environments: [production]
+        paths:
+          - src: "workflows/containerized/single-env/"
+            dest: ".github/workflows/"
+      - id: multi-env
+        description: "Multi-env Puppeteer scheduled job (preprod + production)."
+        required_environments: [preprod, production]
+        paths:
+          - src: "workflows/containerized/multi-env/"
+            dest: ".github/workflows/"
+
+    infra:
+      environments: [preprod, production]
+      templates:
+        - src: "infra/common/"
+          dest: "infra/"
+        - src: "infra/config/${{environment}}.tfvars"
+          dest: "infra/config/${{environment}}.tfvars"
+      paths:
+        - src: "infra/lambda/containerized/"
+          dest: "infra/"
+        - src: "infra/scheduler/"
+          dest: "infra/"
+
+    project:
+      paths:
+        - src: "project/puppeteer/"
+          dest: "./"
+
+    submodules:
+      - repo: "https://github.com/algebananazzzzz/terraform-modules"
+        ref: "v0.0.2"
+        path: "infra/modules/"

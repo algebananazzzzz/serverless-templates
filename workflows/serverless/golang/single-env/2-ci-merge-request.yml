@@ -1,0 +1,41 @@
+# .github/workflows/ci-merge-request-go.yml
+name: Merge Request CI (Go Zip)
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  lambda-zip-smoke-test:
+    runs-on: ubuntu-latest
+    env:
+      GO_LAMBDA_DIR: project/golang
+      LAMBDA_OUTPUT_ZIP: lambda.zip
+
+    steps:
+      - name: ⬇️ Checkout Code
+        uses: actions/checkout@v4
+
+      - name: ⚙️ Setup Golang
+        uses: actions/setup-go@v5
+        with:
+          go-version: "^1.22.0"
+          cache: true
+          cache-dependency-path: ${{ env.GO_LAMBDA_DIR }}/go.sum
+
+      - name: 🧪 Run Golang Unit Tests
+        working-directory: ${{ env.GO_LAMBDA_DIR }}
+        run: go test ./...
+
+      - name: 🛠️ Build Lambda Artifact
+        run: |
+          pushd "${GO_LAMBDA_DIR}"
+          rm -f "${GITHUB_WORKSPACE}/${LAMBDA_OUTPUT_ZIP}"
+          GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o bootstrap .
+          zip "${GITHUB_WORKSPACE}/${LAMBDA_OUTPUT_ZIP}" bootstrap
+          rm bootstrap
+          popd
+
+      - name: 🔍 Inspect Archive
+        run: unzip -l "${LAMBDA_OUTPUT_ZIP}"

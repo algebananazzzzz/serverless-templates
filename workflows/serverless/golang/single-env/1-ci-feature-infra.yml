@@ -1,0 +1,31 @@
+# .github/workflows/ci-feature-branch-serverless.yml
+# Mirrors workflows/containerized/single-env/1-ci-feature-infra.yml but scopes to the serverless stack
+name: Feature Branch CI (serverless infra)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'feat/**'
+      - 'feature/**'
+      - 'JIRA/**'
+    paths:
+      - infra/serverless/**
+
+jobs:
+  lint-and-unit-tests:
+    name: Static Analysis & Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: ⬇️ Checkout Code
+        uses: actions/checkout@v4
+
+      - name: ⚙️ Setup Terraform CLI
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.5.0"
+
+      - name: 🧪 Check Terraform Syntax
+        working-directory: infra/serverless
+        run: terraform fmt -check

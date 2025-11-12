@@ -1,0 +1,39 @@
+# .github/workflows/ci-feature-branch-node.yml
+name: Feature Branch CI (Node Lambda)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'feat/**'
+      - 'feature/**'
+      - 'JIRA/**'
+    paths:
+      - project/nodejs/**
+      - workflows/nodejs/**
+
+jobs:
+  lint-and-unit-tests:
+    name: Node Unit Tests
+    runs-on: ubuntu-latest
+    env:
+      NODE_LAMBDA_DIR: project/nodejs
+
+    steps:
+      - name: ⬇️ Checkout Code
+        uses: actions/checkout@v4
+
+      - name: 🟦 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: ${{ env.NODE_LAMBDA_DIR }}/package-lock.json
+
+      - name: 📦 Install Dependencies
+        working-directory: ${{ env.NODE_LAMBDA_DIR }}
+        run: npm ci
+
+      - name: 🧪 Run Tests
+        working-directory: ${{ env.NODE_LAMBDA_DIR }}
+        run: npm test -- --runInBand
